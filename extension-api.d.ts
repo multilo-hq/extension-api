@@ -7,6 +7,12 @@
 // Add this package to your tsconfig `types` (or `include` the file) to get the
 // `multilo` global, `ExtensionContext`, and the diagnostic types in scope. The
 // manifest interfaces are also exported for tooling (`import type { ... }`).
+//
+// Where your extension runs: every third-party extension runs in the
+// `web_worker` sandbox. A few members below are marked "In-process only": they
+// exist only for Multilo's own first-party extensions, which run inside the app,
+// and are missing in the sandbox. Each member's comment names the
+// permission it needs and the trust tier that may use it (see `ExtensionPermission`).
 
 // ---------- manifest (also described by extension-manifest.schema.json) ----------
 
@@ -36,6 +42,105 @@ export type ExtensionDiagnosticKind =
   | "readability"
   | "linkCheck"
   | "citation";
+
+/**
+ * A permission an extension declares in `manifest.permissions`. The host refuses
+ * a call whose permission is not declared (`commands.register` is listed on the
+ * install sheet but not checked at run time). Some permissions also need a trust
+ * tier, which Multilo assigns to the publisher (you cannot declare it):
+ *
+ * Open: any extension that declares the permission.
+ * - `commands.register` — register command handlers.
+ * - `diagnostics.provide` — register a diagnostic provider.
+ * - `languages.provide` — register completion, hover and code-action providers.
+ * - `workspace.readText` — the text of the document your providers are given,
+ *   and `workspace.getActiveText()`. Without it they get empty text.
+ * - `workspace.activeFile` — the open document's project-relative path only,
+ *   never its contents.
+ * - `speech.use` — text-to-speech, voices and speech state. Dictation and
+ *   `setEnabled` also need the Sensitive tier.
+ *
+ * Sensitive: a verified publisher only, and only after the user has accepted the
+ * extension's permissions at install. `network.<host>`, `secrets.use`,
+ * `editor.write` (for writes) and `ai.invoke` also ask the user once, the first
+ * time they are used. A community (unverified) publisher is refused whatever it
+ * declares.
+ * - `ai.invoke` — Multilo's model, billed to the user.
+ * - `network.<host>` — HTTPS to that host and its subdomains, e.g.
+ *   `network.api.crossref.org`.
+ * - `secrets.use` — the encrypted per-extension secret store.
+ * - `editor.write` — read the selection and edit the active document.
+ * - `events.subscribe` — app events (open, save, selection, AI response).
+ * - `workspace.readFiles` — read files anywhere in the open project.
+ * - `workspace.writeFiles` — write files under `.multilo/` and `Multilo/` only.
+ * - `workspace.context` — the open project's name, recent files and library sources.
+ *
+ * First-party only: Multilo's own extensions. Never granted to a third-party
+ * extension, verified or not.
+ * - `runtime.execute` — `multilo.runtime` (run Node scripts in the extension's storage).
+ * - `workspace.manageProjects` — list and switch the user's projects.
+ * - `speech.provide` — supply a speech engine (in-process only).
+ */
+export type ExtensionPermission =
+  | "commands.register"
+  | "diagnostics.provide"
+  | "languages.provide"
+  | "workspace.readText"
+  | "workspace.activeFile"
+  | "speech.use"
+  | "ai.invoke"
+  | `network.${string}`
+  | "secrets.use"
+  | "editor.write"
+  | "events.subscribe"
+  | "workspace.readFiles"
+  | "workspace.writeFiles"
+  | "workspace.context"
+  | "runtime.execute"
+  | "workspace.manageProjects"
+  | "speech.provide";
+
+/** The file group an agent works on, from the open tab's file extension:
+ *  markdown (.md, .markdown, .txt), pdf, word (.docx, .doc), data (.xlsx, .xls,
+ *  .csv, .tsv, .json), slides (.pptx, .ppt), image (.png, .jpg, .jpeg, .gif,
+ *  .webp, .bmp). */
+export type ExtensionAgentFileType =
+  | "markdown"
+  | "pdf"
+  | "word"
+  | "data"
+  | "slides"
+  | "image";
+
+/**
+ * An agent added to the Agents list. It needs `id`, `title`, `description`, and
+ * either a `prompt` (run by the app's own model) or a `command` (one of your
+ * contributed commands, run when the agent is started; when both are set the
+ * command runs). An entry with neither, or whose id is already taken by a
+ * built-in agent, is not shown.
+ */
+export interface ExtensionAgentContribution {
+  id: string;
+  title: string;
+  description: string;
+  /** Agents-list category id: "research" | "formatting" | "citations" |
+   *  "editing" | "structure" | "translation" | "math" | "utility" (the default). */
+  category?: string;
+  /** Lucide icon name. Defaults to "puzzle". */
+  icon?: string;
+  /** Extra search terms for the Agents list. */
+  keywords?: string[];
+  /** Instructions for the app's model. Required unless `command` is set. */
+  prompt?: string;
+  /** A command id you registered. Required unless `prompt` is set. */
+  command?: string;
+  /** The agent runs on its own over several steps rather than in one pass. */
+  autonomous?: boolean;
+  /** File groups the agent works on. When a file of another group is open the
+   *  agent is hidden; when no file, or a file outside every group, is open it is
+   *  shown but cannot be run. Omit to allow every file. */
+  fileTypes?: ExtensionAgentFileType[];
+}
 
 export interface ExtensionCommandContribution {
   command: string;
@@ -136,6 +241,7 @@ export interface ExtensionContributes {
   keybindings?: ExtensionKeybindingContribution[];
   menus?: ExtensionMenuContribution[];
   viewsWelcome?: ExtensionViewsWelcomeContribution[];
+  agents?: ExtensionAgentContribution[];
 }
 
 export interface ExtensionPackage {
@@ -156,9 +262,10 @@ export interface ExtensionManifest {
   displayName: string;
   description: string;
   version: string;
-  categories: string[];
-  keywords: string[];
-  icon: string;
+  categories?: string[];
+  keywords?: string[];
+  /** Lucide icon name (used when there is no `iconUrl`). */
+  icon?: string;
   /** Uploaded logo / profile image URL; overrides `icon` in the marketplace. */
   iconUrl?: string;
   /** Gallery images for the marketplace detail page. */
@@ -177,8 +284,10 @@ export interface ExtensionManifest {
   /** Platform / compatibility labels shown as a "Works with" line, e.g.
    *  ["Windows", "macOS", "Linux"]. */
   worksWith?: string[];
-  license: string;
-  minAppVersion: string;
+  license?: string;
+  minAppVersion?: string;
+  /** Third-party extensions must use "web_worker" (the CLI refuses anything
+   *  else). The other values are for Multilo's own extensions. */
   runtime: ExtensionRuntime;
   package: ExtensionPackage;
   capabilities: Array<{
@@ -188,10 +297,22 @@ export interface ExtensionManifest {
     filePatterns: string[];
     diagnosticKinds?: ExtensionDiagnosticKind[];
   }>;
-  permissions: string[];
+  /** See `ExtensionPermission`. Omit or leave empty when you need none. */
+  permissions?: ExtensionPermission[];
+  /** Creator-owned page where users buy a license (Multilo does not process
+   *  payments for third-party extensions). */
+  purchaseUrl?: string;
+  /** Creator-owned page with the extension's license terms. */
+  licenseUrl?: string;
   homepageUrl?: string;
   repositoryUrl?: string;
-  /** Lazy-activation triggers: "onStartupFinished", "onLanguage:markdown", "onCommand:<id>", "*". */
+  /**
+   * A `web_worker` extension is activated as soon as it is installed and
+   * enabled, whatever this lists. Multilo's own in-process extensions also
+   * activate on "onCommand:<id>" (when that command runs). Other values, such as
+   * "*", "onStartupFinished", "onLanguage:<id>" and "onDocument:<pattern>", are
+   * accepted and have no effect.
+   */
   activationEvents?: string[];
   engines?: { multilo: string };
   contributes?: ExtensionContributes;
@@ -211,18 +332,20 @@ declare global {
     readonly DiagnosticSeverity: DiagnosticSeverityEnum;
     readonly languages: MultiloLanguages;
     readonly commands: MultiloCommands;
-    /** This extension's own per-project storage. No permission required. */
+    /** This extension's own per-project storage. No permission required.
+     *  In-process only. */
     readonly storage: MultiloStorage;
     readonly workspace: MultiloWorkspace;
     readonly window: MultiloWindow;
-    /** Multilo's own model pipeline (first-party / trusted only; needs `ai.invoke`). */
+    /** Multilo's own model (needs `ai.invoke`; verified publisher + user consent). */
     readonly ai: MultiloAi;
-    /** Text-to-speech + speech-to-text, host-mediated (needs `speech.use`; provider
-     *  registration needs `speech.provide` + a trusted, in-process tier). */
+    /** Text-to-speech + speech-to-text, host-mediated (needs `speech.use`;
+     *  dictation also needs a verified publisher + user consent; provider
+     *  registration needs `speech.provide`, first-party and in-process only). */
     readonly speech: MultiloSpeech;
-    /** Privileged native execution — provision a runtime, install deps, run Node
-     *  scripts confined to the extension's own storage (needs `runtime.execute`
-     *  + a trusted tier). */
+    /** Native execution — provision a runtime, install deps, run Node scripts
+     *  confined to the extension's own storage (needs `runtime.execute`;
+     *  first-party only). */
     readonly runtime: MultiloRuntime;
     /** Brokered HTTPS fetch to manifest-declared hosts only (needs `network.<host>`
      *  + a verified publisher + user consent). */
@@ -319,7 +442,8 @@ declare global {
     readonly globalState: Memento;
     /** Key/value state scoped to the OPEN PROJECT — the same key holds a
      *  different value in a different project. Stored in your extension's
-     *  private storage for that project. */
+     *  private storage for that project. In-process only: undefined in the
+     *  `web_worker` sandbox. */
     readonly workspaceState: WorkspaceMemento;
   }
 
@@ -339,11 +463,11 @@ declare global {
   /**
    * Your extension's OWN sandbox inside the open project.
    *
-   * Needs NO permission and NO trust tier — including sandboxed community
-   * extensions — because every path is rebuilt host-side from your extension id
-   * and confined to your own subtree. Reads are confined too, so this is storage,
-   * not a permission-free way to read the project. For anything wider, see
-   * `multilo.workspace` (first-party / trusted only).
+   * In-process only: `multilo.storage` is not available in the `web_worker`
+   * sandbox. Where it is available it needs no permission, because every path
+   * is rebuilt host-side from your extension id and confined to your own
+   * subtree. Reads are confined too, so this is storage, not a permission-free
+   * way to read the project. For anything wider, see `multilo.workspace`.
    *
    * Directories are keyed by extension ID rather than display name: an id is
    * unique by construction, so one extension cannot claim another's folder.
@@ -507,9 +631,11 @@ declare global {
   }
 
   interface MultiloCommands {
-    /** Register a command. Declare it under `contributes.commands` too. */
+    /** Register a command. Declare it under `contributes.commands` too, and
+     *  `commands.register` in `permissions`. */
     registerCommand(id: string, handler: (...args: any[]) => any): Disposable;
-    /** Invoke a command by id (yours or another extension's). */
+    /** Invoke a command by id (yours or another extension's). In the
+     *  `web_worker` sandbox only your own commands can be invoked. */
     executeCommand<T = unknown>(id: string, ...args: any[]): T;
   }
 
@@ -542,8 +668,9 @@ declare global {
   /**
    * Talk to Multilo's own model. The host mediates every call — your extension
    * never holds a key or endpoint, and usage is billed to the user's account
-   * under their existing consent + credits. First-party / trusted extensions
-   * only (needs the `ai.invoke` permission); sandboxed community code is denied.
+   * under their existing consent + credits. Needs `ai.invoke`, a verified
+   * publisher and the user's consent (asked on first use); a community
+   * publisher is refused.
    */
   interface MultiloAi {
     /** Stream a chat completion as an async iterable of token deltas. */
@@ -650,8 +777,9 @@ declare global {
   /**
    * Text-to-speech and speech-to-text, host-mediated. Consuming the API needs
    * the `speech.use` permission; the host owns the microphone, voices and the
-   * active engine. Registering a provider needs `speech.provide` AND a trusted,
-   * in-process tier (a DOM-bound engine can't run in the worker sandbox).
+   * active engine. Registering a provider needs `speech.provide` and is
+   * first-party and in-process only (a DOM-bound engine can't run in the worker
+   * sandbox).
    */
   interface MultiloSpeech {
     /** Speak `text`. Resolves when speech finishes; rejects/resolves on abort. */
@@ -665,7 +793,9 @@ declare global {
     isSpeaking(): boolean;
     /** Available TTS voices. */
     getVoices(): Promise<SpeechVoice[]>;
-    /** Begin a dictation session (acquires the mic / loads the engine). */
+    /** Begin a dictation session (acquires the mic / loads the engine). Uses the
+     *  microphone, so beyond `speech.use` it needs a verified publisher and the
+     *  user's consent; otherwise it is refused. */
     startDictation(options?: DictationOptions): Promise<DictationSession>;
     /** Whether any speech engine is present. */
     isAvailable(): boolean;
@@ -677,13 +807,15 @@ declare global {
     onStateChange(cb: (state: SpeechState) => void): Disposable;
     /** Whether the speech UX (mic / read-aloud) is opted-in. */
     isEnabled(): boolean;
-    /** Opt the user in/out of the speech UX. Trusted + `speech.use` only. */
+    /** Opt the user in/out of the speech UX. `speech.use` + verified publisher
+     *  + user consent; ignored otherwise. */
     setEnabled(on: boolean): void;
-    /** Register an engine implementation (needs `speech.provide` + trust). */
+    /** Register an engine implementation (needs `speech.provide`; first-party,
+     *  in-process only — a no-op in the sandbox). */
     registerProvider(provider: SpeechProvider): Disposable;
   }
 
-  // ---------- runtime (privileged native execution; trusted only) ----------
+  // ---------- runtime (native execution; first-party only) ----------
 
   /** A streamed progress event from a long-running runtime op. */
   interface RuntimeProgressEvent {
@@ -732,15 +864,15 @@ declare global {
   }
 
   /**
-   * Privileged native execution for TRUSTED extensions. The extension provisions
+   * Native execution for Multilo's first-party extensions. The extension provisions
    * a package manager, installs dependencies, and runs Node scripts that are
    * CONFINED to its own private storage directory: nothing touches the user's
    * project or system, and `run` only ever executes `node <script>` on the
-   * app's bundled Node.js runtime, never an arbitrary binary the extension names. Needs the
-   * `runtime.execute` permission AND a trusted tier (first-party / verified
-   * publisher); sandboxed community code is denied even if it declares the
-   * permission. Heavy first-use downloads (a package manager, dependencies) land
-   * in the extension's storage — nothing ships in the installer.
+   * app's bundled Node.js runtime, never an arbitrary binary the extension names.
+   * Needs the `runtime.execute` permission and is first-party only: a marketplace
+   * extension is refused even if it is verified and declares the permission.
+   * Heavy first-use downloads (a package manager, dependencies) land in the
+   * extension's storage — nothing ships in the installer.
    */
   interface MultiloRuntime {
     /** Absolute path of this extension's private storage directory. */
@@ -795,15 +927,19 @@ declare global {
   }
 
   interface MultiloWorkspace {
-    /** Text of the currently-focused editor, if any. Needs `workspace.readText`. */
+    /** Text of the currently-focused editor, if any. Needs `workspace.readText`.
+     *  In the `web_worker` sandbox it is the text of the last document your
+     *  diagnostic provider was given: "" until it has run, and always "" without
+     *  `diagnostics.provide` and `workspace.readText`. */
     getActiveText(): string;
     /** This extension's configuration (see `contributes.configuration`). */
     getConfiguration(): WorkspaceConfiguration;
 
     // --- Scoped filesystem. All paths are PROJECT-ROOT-RELATIVE (no absolute
     // paths, no `..`). Reads may touch anything in the project; writes are
-    // confined to the `.multilo/` subtree. First-party / trusted only:
-    // reads need `workspace.readFiles`, writes need `workspace.writeFiles`. ---
+    // confined to the `.multilo/` and `Multilo/` subtrees. Reads need
+    // `workspace.readFiles`, writes need `workspace.writeFiles`; both need a
+    // verified publisher + user consent. ---
     /** Read a UTF-8 file. Rejects if missing / outside the project. */
     readFile(relPath: string): Promise<string>;
     /** Create or overwrite a UTF-8 file (parent dirs auto-created). */
@@ -819,8 +955,9 @@ declare global {
     /** Delete a single file. */
     deleteFile(relPath: string): Promise<void>;
 
-    // --- Read-only project context. Needs `workspace.context`. Returns null/[]
-    // (never throws) when no project is open or the permission is absent. ---
+    // --- Read-only project context. Needs `workspace.context` (verified
+    // publisher + user consent). Returns null/[] (never throws) when no project
+    // is open or the permission is absent. ---
     /** The open project ({ name, rootPath }), or null. */
     getProject(): ProjectInfo | null;
     /**
@@ -831,7 +968,7 @@ declare global {
      *    `path` is PROJECT-RELATIVE (`chapters/03-results.md`). This is the
      *    document's name, not its contents; to read the text you still need the
      *    trusted `workspace.readFiles`.
-     *  - `workspace.context` — trusted only; `path` is absolute.
+     *  - `workspace.context` — verified publisher + user consent; `path` is absolute.
      */
     getActiveFile(): ActiveFileInfo | null;
     /** Open file paths (a recent-activity view). */
@@ -848,10 +985,12 @@ declare global {
      * when the data was read, so state loaded from one project is written into
      * the next one unless it is dropped here. `context.workspaceState` handles
      * this for you; an extension's own in-memory copy does not.
+     *
+     * In-process only (like `multilo.storage`).
      */
     onDidChangeProject(cb: () => void): Disposable;
 
-    // --- Project management. Needs `workspace.manageProjects` (trusted/first-party
+    // --- Project management. Needs `workspace.manageProjects` (first-party
     // only). Lets an extension list the user's projects and switch which one is
     // active (so the scoped fs + context above retarget to it). ---
     /** The user's projects. `[]` when denied. */
@@ -859,7 +998,7 @@ declare global {
     /** Open (and switch to) a project by id; resolves { ok, name }. Rejects when denied. */
     openProject(projectId: string): Promise<{ ok: boolean; name?: string }>;
 
-    // --- library + documents (read-only; first-party / trusted). ---
+    // --- library + documents (read-only; verified publisher + user consent). ---
     /** The project's library sources ([{ path, label, scope }]). Needs
      *  `workspace.context`; [] when denied. */
     getLibrarySources(): Promise<Array<{ path: string; label: string; scope: string }>>;
@@ -870,36 +1009,40 @@ declare global {
 
   interface MultiloWindow {
     /** Open a file in the app's viewer/editor (a viewer contributed through
-     *  `contributes.customEditors` can handle it). Trusted-tier
-     *  only; resolves to whether it opened. */
+     *  `contributes.customEditors` can handle it). Verified publisher + user
+     *  consent; resolves to whether it opened. */
     openFile(filePath: string): Promise<boolean>;
     /** Show a transient message to the user. */
     showMessage(kind: "info" | "warn" | "error", text: string): void;
-    /** Register a custom editor for a viewType (declared in contributes.customEditors). */
+    /** Register a custom editor for a viewType (declared in
+     *  contributes.customEditors). In-process only. */
     registerCustomEditorProvider(viewType: string, provider: CustomEditorProvider): Disposable;
-    /** Create a hardened (sandboxed, CSP-locked, local-only) webview panel. */
+    /** Create a hardened (sandboxed, CSP-locked, local-only) webview panel.
+     *  In-process only. */
     createWebviewPanel(viewType: string, title: string, options?: Record<string, unknown>): WebviewPanel;
     /**
      * Create a tree view for a `contributes.views` entry. You supply DATA and
-     * the host renders it — no HTML, no script crosses the boundary, which is
-     * why this works at every trust tier, including sandboxed community extensions.
+     * the host renders it — no HTML, no script crosses the boundary.
+     *
+     * In-process only: not available in the `web_worker` sandbox.
      *
      * Returned synchronously; updates are buffered until the view is first shown.
      */
     createTreeView(viewId: string, options?: TreeViewOptions): TreeView;
     /** Sugar for `createTreeView(viewId, { treeDataProvider })` when you don't
-     *  need the handle back. */
+     *  need the handle back. In-process only. */
     registerTreeDataProvider(viewId: string, provider: TreeDataProvider): Disposable;
-    /** Create a status-bar item. Call `show()` to display it. */
+    /** Create a status-bar item. Call `show()` to display it. No permission. */
     createStatusBarItem(options?: StatusBarItemOptions): StatusBarItem;
     /** Show a filterable picker; resolves to the chosen item, or undefined if dismissed. */
     showQuickPick<T extends QuickPickItem | string>(items: T[], options?: QuickPickOptions): Promise<T | undefined>;
     /** Show a single-line input; resolves to the text, or undefined if dismissed. */
     showInputBox(options?: InputBoxOptions): Promise<string | undefined>;
-    /** Run `task` while showing progress; resolves to the task's result. */
+    /** Run `task` while showing progress; resolves to the task's result.
+     *  In-process only. */
     withProgress<T>(options: ProgressOptions, task: (progress: Progress) => Thenable<T> | T): Promise<T>;
     /** Open a streaming chat panel, rendered by the host from STRUCTURED data
-     *  (you never supply HTML or script). Verified / trusted extensions only;
+     *  (you never supply HTML or script). Verified publisher + user consent;
      *  others get an inert no-op handle. */
     createChatPanel(options?: ChatPanelOptions): ChatPanel;
   }
@@ -952,8 +1095,6 @@ declare global {
     /** Show an "add an item" row pinned above the tree, so items are added in
      *  place rather than through an input box. */
     quickAdd?: { placeholder?: string };
-    /** Called when `badge` is set. */
-    onBadge?(value: { value: number; tooltip?: string } | null): void;
   }
 
   interface TreeView {
@@ -1030,7 +1171,8 @@ declare global {
   interface StatusBarItemOptions {
     text?: string;
     tooltip?: string;
-    /** A command id (or { id, args }) run when the item is clicked. */
+    /** A command id (or { id, args }) run when the item is clicked. In the
+     *  `web_worker` sandbox only a command id string is supported. */
     command?: string | { id: string; args?: unknown[] };
   }
   interface StatusBarItem {

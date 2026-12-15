@@ -13,10 +13,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install --no-save typescript@5 ajv@8 ajv-formats@3
-      - name: The templates compile against the types
+      - run: npm install --no-save ajv@8 ajv-formats@3
+      - name: The templates build from a copy, against this repository's types
         run: |
-          for t in templates/*/; do npx tsc -p "$t/tsconfig.json" --noEmit; done
+          npm pack --pack-destination "$RUNNER_TEMP"
+          for t in templates/*/; do
+            dir="$RUNNER_TEMP/$(basename "$t")"
+            cp -R "$t" "$dir"
+            (cd "$dir" && npm install --no-audit --no-fund "$RUNNER_TEMP"/multilo-extension-api-*.tgz && npm install --no-audit --no-fund && npm run build)
+            node -e 'const m={exports:{}};new Function("module","exports",require("fs").readFileSync(process.argv[1],"utf8"))(m,m.exports);if(typeof m.exports.activate!=="function")process.exit(1)' "$dir/dist/extension.js"
+          done
       - name: The templates' manifests match the schema
         run: |
           node -e '

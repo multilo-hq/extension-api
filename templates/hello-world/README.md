@@ -10,13 +10,18 @@ flags `TODO` in Markdown/plaintext.
   line gives you autocomplete in most editors).
 - `src/extension.ts` — exports `activate(context)` / `deactivate()` and programs
   against the global `multilo` API.
-- `tsconfig.json` — points at the local `@multilo/extension-api` types.
+- `package.json` — the build script and the `@multilo/extension-api` and
+  `typescript` dev dependencies.
+- `tsconfig.json` — loads the `@multilo/extension-api` types and compiles to
+  one CommonJS file, the format the extension host loads.
 
 ## Build
 
+Copy this folder anywhere, then from inside it:
+
 ```sh
-# from this folder
-tsc -p tsconfig.json      # emits dist/extension.js (the manifest entryPoint)
+npm install
+npm run build      # emits dist/extension.js (the manifest entryPoint)
 ```
 
 ## Try it
@@ -25,4 +30,4 @@ tsc -p tsconfig.json      # emits dist/extension.js (the manifest entryPoint)
 2. Install the CLI (`npm i -g @multilo/cli`) and sign in (`multilo login --token <token>`).
 3. From this folder: `multilo validate`, then `multilo publish` to submit it for review.
 
-See the full guide: <https://www.multilo.com/marketplace/developers>.
+See the full guide: <https://docs.multilo.com/extensions/building>.

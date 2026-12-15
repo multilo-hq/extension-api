@@ -38,6 +38,32 @@ export function deactivate(): void {}
 Everything you register goes on `context.subscriptions` so it is disposed when
 your extension deactivates.
 
+The module is loaded as a single CommonJS script: compile to one file with
+`"module": "CommonJS"` (the templates do) and bundle any dependencies into it.
+
+## Where your extension runs
+
+Every third-party extension runs in the **`web_worker`
+sandbox**: a Web Worker with no DOM, no Node and no direct network, where every
+call to the app goes through the host and its permission checks. Set
+`"runtime": "web_worker"` in the manifest; the CLI refuses anything else.
+
+A few parts of the API exist only for Multilo's own first-party extensions, which
+run inside the app. They are marked *In-process only* in the types and are
+missing in the sandbox:
+
+- `multilo.storage`, `context.workspaceState` and `workspace.onDidChangeProject`
+- `window.createTreeView` and `window.registerTreeDataProvider`
+- `window.createWebviewPanel` and `window.registerCustomEditorProvider`
+- `window.withProgress`
+- `speech.registerProvider` (a no-op in the sandbox)
+
+In the sandbox, `commands.executeCommand` runs only your own commands, a
+status-bar item's `command` must be a command id string, and
+`workspace.getActiveText()` returns the text of the last document your
+diagnostic provider was given (`""` until it has run, and always `""` without
+`diagnostics.provide` and `workspace.readText`).
+
 ## Contribution points
 
 Declare in the manifest under `contributes`:
@@ -51,15 +77,23 @@ Declare in the manifest under `contributes`:
 - **`configuration`** — typed settings with defaults. Users edit them in the
   extension's Settings panel; read them with
   `multilo.workspace.getConfiguration().get(key, fallback)`.
+- **`agents`** — entries in the Agents list. Each needs `id`, `title`,
+  `description` and either a `prompt` (run by the app's own model) or a
+  `command` (one of your contributed commands, run when the agent is started;
+  when both are set the command runs). `fileTypes` limits it to some kinds of
+  file (`markdown`, `pdf`, `word`, `data`, `slides`, `image`).
 
 ## Activation events
 
-Extensions are lazy by default. Use `activationEvents`:
+A `web_worker` extension is activated as soon as it is installed and enabled,
+and stays active until it is disabled or removed. Keep `activate` quick: register
+your providers and commands, and do heavy work only when they are called.
 
-- `onStartupFinished` — activate shortly after launch.
-- `onLanguage:markdown` — when a matching document opens.
-- `onCommand:<id>` — when one of your commands is invoked.
-- `*` — eager (use sparingly).
+`activationEvents` does not change that. Multilo's own in-process extensions
+also activate on `onCommand:<id>`, when that command runs. Other values, such as
+`*`, `onStartupFinished`, `onLanguage:<id>` (e.g. `onLanguage:markdown`) and
+`onDocument:<pattern>` (e.g. `onDocument:*.md`), are accepted and have no
+effect.
 
 ## A diagnostic provider
 
@@ -106,17 +140,17 @@ session.onResult((r) => { if (r.isFinal) console.log("heard:", r.transcript); })
 session.stop();
 ```
 
-Microphone-backed dictation (`startDictation`) is privacy-sensitive, so it is
-restricted to **trusted** (first-party / verified-publisher) extensions; TTS
-(`speak`) is available to any extension with `speech.use`. A trusted, in-process
-extension can even **supply the engine** with
-`multilo.speech.registerProvider(provider)` (permission `speech.provide`) — for
-example, to ship a higher-quality offline model.
+Microphone-backed dictation (`startDictation`) is privacy-sensitive: beyond
+`speech.use` it needs a **verified publisher** and the **user's consent**, like
+the other Sensitive capabilities below. TTS (`speak`) is available to any
+extension with `speech.use`. Supplying the engine itself
+(`multilo.speech.registerProvider`, permission `speech.provide`) is reserved for
+Multilo's own in-process extensions.
 
 ## Connectors: network, secrets, editor & events
 
 Four APIs let an extension integrate an external service and act on the user's
-work. They are **sensitive**, so they require a **verified publisher** *and* the
+work. They are **Sensitive**, so they require a **verified publisher** *and* the
 **user's consent** (see *Permissions & trust* below). See the
 [`connector`](./templates/connector) template for a working example.
 
@@ -147,25 +181,50 @@ In a `web_worker` extension these calls cross into the host, so `net`, `secrets`
 
 ## Permissions & trust
 
-Extensions are **sandboxed** (Web Worker) and **deny-by-default**: the host only
-honors an API call if the matching permission is declared in `permissions`
-(e.g. `workspace.readText`, `diagnostics.provide`).
+Extensions are **deny-by-default**: the host honors an API call only if the
+matching permission is declared in `permissions`. (`commands.register` is the
+exception: it is listed on the install sheet but not checked at run time.
+Declare it whenever you register a command.) Some permissions also need a
+**trust tier**, which Multilo gives the publisher: **community** (any
+publisher), **verified publisher** (a publisher who has proved they own their
+domain at [multilo.com/marketplace/manage](https://www.multilo.com/marketplace/manage)),
+or **first-party** (Multilo itself).
 
-Capabilities fall into three tiers:
+| Permission | What it allows | Tier |
+|---|---|---|
+| `commands.register` | Register command handlers | Open |
+| `diagnostics.provide` | Register a diagnostic provider | Open |
+| `languages.provide` | Register completion, hover and code-action providers | Open |
+| `workspace.readText` | The text of the document your providers are given, and `workspace.getActiveText()` | Open |
+| `workspace.activeFile` | The open document's project-relative path, never its contents | Open |
+| `speech.use` | Text-to-speech, voices, speech state (dictation and `setEnabled` need Sensitive) | Open |
+| `ai.invoke` | Multilo's model, billed to the user | Sensitive |
+| `network.<host>` | HTTPS to that host and its subdomains | Sensitive |
+| `secrets.use` | The encrypted per-extension secret store | Sensitive |
+| `editor.write` | Read the selection and edit the active document | Sensitive |
+| `events.subscribe` | App events: open, save, selection, AI response | Sensitive |
+| `workspace.readFiles` | Read files anywhere in the open project | Sensitive |
+| `workspace.writeFiles` | Write files under `.multilo/` and `Multilo/` in the project | Sensitive |
+| `workspace.context` | The open project's name, recent files and library sources | Sensitive |
+| `runtime.execute` | `multilo.runtime`: run Node scripts in the extension's own storage | First-party only |
+| `workspace.manageProjects` | List and switch the user's projects | First-party only |
+| `speech.provide` | Supply a speech engine | First-party only |
 
-- **Open** — declared permission is enough (e.g. `workspace.readText`,
-  `diagnostics.provide`, `commands.register`, `speech.use` TTS).
-- **Sensitive** — `network.<host>`, `secrets.use`, `editor.write`,
-  `events.subscribe`, `ai.invoke`, `workspace.write`/`workspace.context`. Granted
-  only to a **verified publisher** *and* with the **user's consent**: the first
-  time your extension uses one, the user sees a one-time Allow/Deny prompt (remembered
-  per capability). A **community** (unverified) extension cannot use these at all,
-  regardless of what it declares.
-- **First-party only** — `process.spawn` / privileged native runtimes and
-  project management. Never granted to third parties.
+- **Open** — declaring the permission is enough, at any tier.
+- **Sensitive** — a **verified publisher** only, and only after the user has
+  accepted the extension's permissions when installing it. `ai.invoke`,
+  `network.<host>`, `secrets.use` and `editor.write` (for edits) also ask the
+  user once, the first time they are used (the answer is remembered per
+  capability). A community publisher is refused, whatever it declares.
+- **First-party only** — never granted to a third-party extension, verified or
+  not.
+
+Two window calls need no permission but are Sensitive-tier:
+`window.createChatPanel` (others get an inert handle) and `window.openFile`.
 
 `network.<host>` is an **allow-list**: declare each host explicitly
-(`network.api.crossref.org`); anything else is refused by the broker.
+(`network.api.crossref.org`); that host and its subdomains are reachable, and
+anything else is refused by the broker.
 
 ## Packaging & publishing
 
@@ -189,7 +248,9 @@ yourself. By publishing you agree to the
 
 ## Getting started
 
-Copy a template and edit the manifest + `src/extension.ts`:
+Copy a template folder, then from inside it run `npm install` and
+`npm run build` (it compiles `src/extension.ts` to `dist/extension.js`, the
+manifest's `entryPoint`). Edit the manifest and `src/extension.ts` from there:
 
 - [`templates/hello-world`](./templates/hello-world) — a command + a diagnostic
   provider (the minimal starting point).

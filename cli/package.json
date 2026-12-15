@@ -1,6 +1,6 @@
 {
   "name": "@multilo/cli",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Publish Multilo extensions from the command line (validate, package, and submit to the marketplace for review).",
   "bin": {
     "multilo": "cli.js"
