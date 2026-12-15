@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a problem with the extension API or Multilo
+    url: https://github.com/multilo-hq/multilo/issues/new/choose
+    about: Issues for Multilo and its extension API are tracked in multilo-hq/multilo.
+  - name: Building an extension
+    url: https://docs.multilo.com/extensions/building
+    about: The guide to the multilo API, the manifest and publishing.

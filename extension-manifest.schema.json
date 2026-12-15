@@ -1,0 +1,292 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/multilo-hq/extension-api/main/extension-manifest.schema.json",
+  "title": "Multilo Extension Manifest",
+  "description": "Manifest for a Multilo desktop extension (manifestVersion 1).",
+  "type": "object",
+  "required": [
+    "manifestVersion",
+    "extensionId",
+    "publisher",
+    "name",
+    "displayName",
+    "description",
+    "version",
+    "runtime",
+    "package",
+    "capabilities"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "manifestVersion": { "const": 1 },
+    "extensionId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$",
+      "description": "Globally unique id, e.g. \"acme.todo-linter\"."
+    },
+    "publisher": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "displayName": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "version": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]*$"
+    },
+    "categories": { "type": "array", "items": { "type": "string" } },
+    "keywords": { "type": "array", "items": { "type": "string" } },
+    "icon": { "type": "string", "description": "Lucide icon name (fallback when no iconUrl)." },
+    "iconUrl": { "type": "string", "description": "URL of an uploaded logo / profile image; overrides icon in the marketplace." },
+    "screenshots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["url"],
+        "properties": {
+          "url": { "type": "string" },
+          "caption": { "type": "string" }
+        }
+      },
+      "description": "Gallery images for the marketplace detail page."
+    },
+    "readme": { "type": "string", "description": "Path within the package to a markdown long-description (e.g. README.md)." },
+    "changelog": { "type": "string", "description": "Path within the package to a markdown changelog (e.g. CHANGELOG.md)." },
+    "pricing": { "type": "string", "enum": ["free", "paid", "freemium"], "description": "Pricing flag shown in the gallery." },
+    "purchaseUrl": { "type": "string", "format": "uri", "description": "Creator-owned URL where a user buys/subscribes to a license. Multilo does NOT process this payment — the creator handles billing/licensing/tax. Displayed on the listing." },
+    "licenseUrl": { "type": "string", "format": "uri", "description": "Creator-owned URL of the extension's license terms. Displayed on the listing." },
+    "bannerColor": { "type": "string", "description": "Optional hex accent color for the detail-page header." },
+    "readmeMarkdown": { "type": "string", "description": "Inline marketplace long-description in markdown, rendered on the detail page. Distinct from `readme`, which is a path inside the package zip." },
+    "worksWith": { "type": "array", "items": { "type": "string" }, "description": "Platform / compatibility labels shown as a \"Works with\" line, e.g. [\"Windows\", \"macOS\", \"Linux\"]." },
+    "license": { "type": "string" },
+    "minAppVersion": { "type": "string" },
+    "runtime": {
+      "type": "string",
+      "enum": ["web_worker", "node", "language_server", "remote_service", "first_party"],
+      "description": "web_worker is the sandboxed default; node/process/network runtimes are gated to trusted publishers."
+    },
+    "permissions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Capabilities the host must grant. UNTRUSTED (any extension): commands.register, workspace.activeFile (the open document's NAME only, project-relative — never its contents). e.g. workspace.readText, diagnostics.provide, workspace.write, commands.register, ai.invoke, speech.use, speech.provide, network.<host>, secrets.use, editor.write, events.subscribe, process.spawn. Sensitive caps (ai.invoke, network.<host>, secrets.use, editor.write, events.subscribe, workspace.write/context) require a verified publisher + the user's consent; process.spawn is first-party only."
+    },
+    "homepageUrl": { "type": "string", "format": "uri" },
+    "repositoryUrl": { "type": "string", "format": "uri" },
+    "activationEvents": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "e.g. onStartupFinished, onLanguage:markdown, onCommand:<id>, onDocument:*.md, *"
+    },
+    "engines": {
+      "type": "object",
+      "required": ["multilo"],
+      "properties": { "multilo": { "type": "string" } }
+    },
+    "package": {
+      "type": "object",
+      "required": ["entryPoint", "packageSizeKb"],
+      "properties": {
+        "entryPoint": {
+          "type": "string",
+          "description": "Path within the package to the module exporting activate(), e.g. dist/extension.js."
+        },
+        "packageUrl": { "type": "string", "format": "uri" },
+        "packageSha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "packageSizeKb": { "type": "number", "minimum": 0 }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "title", "languages", "filePatterns"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["diagnostics", "commands", "views", "formatters"]
+          },
+          "title": { "type": "string" },
+          "languages": { "type": "array", "items": { "type": "string" } },
+          "filePatterns": { "type": "array", "items": { "type": "string" } },
+          "diagnosticKinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "spelling",
+                "repeatedWord",
+                "grammarPhrase",
+                "spacing",
+                "style",
+                "passiveVoice",
+                "longSentence",
+                "markdownStructure",
+                "inclusiveLanguage",
+                "readability",
+                "linkCheck",
+                "citation"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "contributes": {
+      "type": "object",
+      "properties": {
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["command", "title"],
+            "properties": {
+              "command": { "type": "string" },
+              "title": { "type": "string" },
+              "category": { "type": "string" },
+              "icon": { "type": "string" }
+            }
+          }
+        },
+        "configuration": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["properties"],
+            "properties": {
+              "title": { "type": "string" },
+              "properties": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "required": ["type"],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["string", "number", "boolean", "array", "object"]
+                    },
+                    "default": {},
+                    "description": { "type": "string" },
+                    "enum": { "type": "array" },
+                    "minimum": { "type": "number" },
+                    "maximum": { "type": "number" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["languages", "filePatterns", "diagnosticKinds"],
+            "properties": {
+              "languages": { "type": "array", "items": { "type": "string" } },
+              "filePatterns": { "type": "array", "items": { "type": "string" } },
+              "diagnosticKinds": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "customEditors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["viewType", "displayName", "filePatterns"],
+            "properties": {
+              "viewType": { "type": "string" },
+              "displayName": { "type": "string" },
+              "filePatterns": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "title"],
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "icon": { "type": "string" },
+              "location": { "type": "string", "enum": ["sidebar", "rightBar", "panel"], "description": "Where the view's row and pane appear. \"rightBar\": a row on the right bar opening a right-sidebar pane. \"sidebar\" (the default) is placed the same way. \"panel\" is reserved for future use." },
+              "command": { "type": "string" }
+            }
+          }
+        },
+        "fileTypes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "extensions"],
+            "properties": {
+              "id": { "type": "string" },
+              "extensions": { "type": "array", "items": { "type": "string" } },
+              "mimeTypes": { "type": "array", "items": { "type": "string" } },
+              "icon": { "type": "string" }
+            }
+          }
+        },
+        "keybindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["command", "key"],
+            "properties": {
+              "command": { "type": "string" },
+              "key": { "type": "string" },
+              "mac": { "type": "string" },
+              "when": { "type": "string" }
+            }
+          }
+        },
+        "viewsWelcome": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["view", "contents"],
+            "properties": {
+              "view": { "type": "string" },
+              "contents": { "type": "string" },
+              "when": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "menus": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["menu", "command"],
+            "properties": {
+              "menu": { "type": "string" },
+              "command": { "type": "string" },
+              "group": { "type": "string" },
+              "when": { "type": "string" }
+            }
+          }
+        },
+        "agents": {
+          "description": "Agents this extension adds to the Agents list. Each must supply EITHER a 'prompt' (runs via the app's normal LLM runner) OR a 'command' (a contributed command id the extension registered; invoked when the agent is run — how a pipeline/autonomous agent does its own work).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "description"],
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "description": { "type": "string" },
+              "category": { "type": "string" },
+              "icon": { "type": "string" },
+              "keywords": { "type": "array", "items": { "type": "string" } },
+              "prompt": { "type": "string" },
+              "command": { "type": "string" },
+              "autonomous": { "type": "boolean" },
+              "fileTypes": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    }
+  }
+}

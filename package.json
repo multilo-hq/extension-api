@@ -1,0 +1,36 @@
+{
+  "name": "@multilo/extension-api",
+  "version": "1.1.0",
+  "description": "Type definitions and manifest JSON schema for building Multilo extensions.",
+  "types": "extension-api.d.ts",
+  "exports": {
+    ".": {
+      "types": "./extension-api.d.ts"
+    },
+    "./manifest-schema": "./extension-manifest.schema.json"
+  },
+  "files": [
+    "extension-api.d.ts",
+    "extension-manifest.schema.json",
+    "templates",
+    "CHANGELOG.md"
+  ],
+  "keywords": [
+    "multilo",
+    "extension",
+    "sdk",
+    "diagnostics"
+  ],
+  "homepage": "https://docs.multilo.com/extensions/building",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/multilo-hq/extension-api.git"
+  },
+  "bugs": {
+    "url": "https://github.com/multilo-hq/multilo/issues"
+  }
+}

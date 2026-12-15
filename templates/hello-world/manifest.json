@@ -1,0 +1,48 @@
+{
+  "$schema": "https://raw.githubusercontent.com/multilo-hq/extension-api/main/extension-manifest.schema.json",
+  "manifestVersion": 1,
+  "extensionId": "example.hello-world",
+  "publisher": "example",
+  "name": "hello-world",
+  "displayName": "Hello World",
+  "description": "A minimal Multilo extension: one command and a TODO diagnostic.",
+  "version": "0.1.0",
+  "categories": ["Other"],
+  "keywords": ["example", "starter", "todo"],
+  "icon": "puzzle",
+  "license": "MIT",
+  "minAppVersion": "2.0.0",
+  "runtime": "web_worker",
+  "permissions": ["workspace.readText", "diagnostics.provide", "commands.register"],
+  "activationEvents": [
+    "onLanguage:markdown",
+    "onLanguage:plaintext",
+    "onCommand:helloWorld.sayHello"
+  ],
+  "engines": { "multilo": "^2.0.0" },
+  "package": {
+    "entryPoint": "dist/extension.js",
+    "packageSizeKb": 0
+  },
+  "capabilities": [
+    {
+      "kind": "diagnostics",
+      "title": "TODO finder",
+      "languages": ["markdown", "plaintext"],
+      "filePatterns": ["*.md", "*.txt"],
+      "diagnosticKinds": []
+    }
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "helloWorld.sayHello", "title": "Hello World: Say Hello" }
+    ],
+    "diagnostics": [
+      {
+        "languages": ["markdown", "plaintext"],
+        "filePatterns": ["*.md", "*.txt"],
+        "diagnosticKinds": []
+      }
+    ]
+  }
+}

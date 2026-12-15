@@ -1,0 +1,15 @@
+{
+  "//": "Compiles against the extension-api.d.ts in this repository. In your own project, install @multilo/extension-api and use \"types\": [\"@multilo/extension-api\"] instead.",
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ES2020",
+    "moduleResolution": "node",
+    "lib": ["ES2020"],
+    "strict": true,
+    "noImplicitAny": true,
+    "outDir": "dist",
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["src/**/*.ts", "../../extension-api.d.ts"]
+}

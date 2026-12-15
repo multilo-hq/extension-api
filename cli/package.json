@@ -1,0 +1,38 @@
+{
+  "name": "@multilo/cli",
+  "version": "1.1.0",
+  "description": "Publish Multilo extensions from the command line (validate, package, and submit to the marketplace for review).",
+  "bin": {
+    "multilo": "cli.js"
+  },
+  "files": [
+    "cli.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "jszip": "^3.10.1"
+  },
+  "keywords": [
+    "multilo",
+    "extension",
+    "marketplace",
+    "publish",
+    "cli"
+  ],
+  "homepage": "https://www.multilo.com/marketplace/developers",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/multilo-hq/extension-api.git",
+    "directory": "cli"
+  },
+  "bugs": {
+    "url": "https://github.com/multilo-hq/multilo/issues"
+  }
+}

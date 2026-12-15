@@ -1,0 +1,34 @@
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save typescript@5 ajv@8 ajv-formats@3
+      - name: The templates compile against the types
+        run: |
+          for t in templates/*/; do npx tsc -p "$t/tsconfig.json" --noEmit; done
+      - name: The templates' manifests match the schema
+        run: |
+          node -e '
+            const Ajv = require("ajv"); const fmt = require("ajv-formats");
+            const fs = require("fs");
+            const ajv = new Ajv({ strict: false, allErrors: true }); fmt(ajv);
+            const validate = ajv.compile(JSON.parse(fs.readFileSync("extension-manifest.schema.json", "utf8")));
+            let bad = 0;
+            for (const t of fs.readdirSync("templates")) {
+              const m = JSON.parse(fs.readFileSync(`templates/${t}/manifest.json`, "utf8"));
+              if (!validate(m)) { bad++; console.error(t, validate.errors); }
+            }
+            process.exit(bad);
+          '
+      - run: node --check cli/cli.js

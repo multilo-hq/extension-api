@@ -1,0 +1,40 @@
+{
+  "$schema": "https://raw.githubusercontent.com/multilo-hq/extension-api/main/extension-manifest.schema.json",
+  "manifestVersion": 1,
+  "extensionId": "example.connector",
+  "publisher": "example",
+  "name": "connector",
+  "displayName": "Citation Connector (starter)",
+  "description": "Starter connector: look up a DOI on Crossref and insert a formatted citation into your document. Demonstrates the network, secrets, editor, and events APIs.",
+  "version": "0.1.0",
+  "categories": ["Other"],
+  "keywords": ["example", "starter", "connector", "network", "citation", "crossref"],
+  "icon": "plug",
+  "license": "MIT",
+  "minAppVersion": "2.0.0",
+  "runtime": "web_worker",
+  "permissions": [
+    "commands.register",
+    "network.api.crossref.org",
+    "secrets.use",
+    "editor.write",
+    "events.subscribe"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:connector.lookupDoi",
+    "onCommand:connector.setMailto"
+  ],
+  "engines": { "multilo": "^2.0.0" },
+  "package": {
+    "entryPoint": "dist/extension.js",
+    "packageSizeKb": 0
+  },
+  "capabilities": [],
+  "contributes": {
+    "commands": [
+      { "command": "connector.lookupDoi", "title": "Connector: Insert citation for selected DOI" },
+      { "command": "connector.setMailto", "title": "Connector: Set contact email (Crossref polite pool)" }
+    ]
+  }
+}
