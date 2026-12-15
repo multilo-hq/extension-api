@@ -61,19 +61,48 @@
     "runtime": {
       "type": "string",
       "enum": ["web_worker", "node", "language_server", "remote_service", "first_party"],
-      "description": "web_worker is the sandboxed default; node/process/network runtimes are gated to trusted publishers."
+      "description": "Third-party extensions must use \"web_worker\", the sandbox every third-party extension runs in (the CLI refuses anything else). The other values are for Multilo's own extensions."
     },
     "permissions": {
       "type": "array",
-      "items": { "type": "string" },
-      "description": "Capabilities the host must grant. UNTRUSTED (any extension): commands.register, workspace.activeFile (the open document's NAME only, project-relative — never its contents). e.g. workspace.readText, diagnostics.provide, workspace.write, commands.register, ai.invoke, speech.use, speech.provide, network.<host>, secrets.use, editor.write, events.subscribe, process.spawn. Sensitive caps (ai.invoke, network.<host>, secrets.use, editor.write, events.subscribe, workspace.write/context) require a verified publisher + the user's consent; process.spawn is first-party only."
+      "uniqueItems": true,
+      "items": {
+        "anyOf": [
+          {
+            "enum": [
+              "commands.register",
+              "diagnostics.provide",
+              "languages.provide",
+              "workspace.readText",
+              "workspace.activeFile",
+              "speech.use",
+              "ai.invoke",
+              "secrets.use",
+              "editor.write",
+              "events.subscribe",
+              "workspace.readFiles",
+              "workspace.writeFiles",
+              "workspace.context",
+              "runtime.execute",
+              "workspace.manageProjects",
+              "speech.provide"
+            ]
+          },
+          {
+            "type": "string",
+            "pattern": "^network\\.[A-Za-z0-9.-]+$",
+            "description": "network.<host>: HTTPS to that host and its subdomains, e.g. network.api.crossref.org."
+          }
+        ]
+      },
+      "description": "Permissions the host must grant; a call whose permission is not declared is refused (commands.register is listed on the install sheet but not checked at run time). Open (any extension): commands.register, diagnostics.provide, languages.provide, workspace.readText, workspace.activeFile, speech.use (dictation also needs the Sensitive tier). Sensitive (verified publisher + the user's consent; a community publisher is refused): ai.invoke, network.<host>, secrets.use, editor.write, events.subscribe, workspace.readFiles, workspace.writeFiles, workspace.context. First-party only (never granted to a third-party extension): runtime.execute, workspace.manageProjects, speech.provide."
     },
     "homepageUrl": { "type": "string", "format": "uri" },
     "repositoryUrl": { "type": "string", "format": "uri" },
     "activationEvents": {
       "type": "array",
       "items": { "type": "string" },
-      "description": "e.g. onStartupFinished, onLanguage:markdown, onCommand:<id>, onDocument:*.md, *"
+      "description": "A web_worker extension is activated as soon as it is installed and enabled, whatever this lists. Multilo's own in-process extensions also activate on onCommand:<id>. Other values, such as *, onStartupFinished, onLanguage:<id> and onDocument:<pattern>, are accepted and have no effect."
     },
     "engines": {
       "type": "object",
@@ -267,22 +296,27 @@
           }
         },
         "agents": {
-          "description": "Agents this extension adds to the Agents list. Each must supply EITHER a 'prompt' (runs via the app's normal LLM runner) OR a 'command' (a contributed command id the extension registered; invoked when the agent is run — how a pipeline/autonomous agent does its own work).",
+          "description": "Agents this extension adds to the Agents list. Each needs id, title, description and EITHER a prompt (run by the app's own model) OR a command (one of your contributed commands, run when the agent is started; when both are set the command runs). An entry with neither, or whose id a built-in agent already uses, is not shown.",
           "type": "array",
           "items": {
             "type": "object",
             "required": ["id", "title", "description"],
+            "anyOf": [{ "required": ["prompt"] }, { "required": ["command"] }],
             "properties": {
               "id": { "type": "string" },
               "title": { "type": "string" },
               "description": { "type": "string" },
-              "category": { "type": "string" },
-              "icon": { "type": "string" },
+              "category": { "type": "string", "description": "Agents-list category id: research, formatting, citations, editing, structure, translation, math or utility (the default)." },
+              "icon": { "type": "string", "description": "Lucide icon name. Defaults to puzzle." },
               "keywords": { "type": "array", "items": { "type": "string" } },
               "prompt": { "type": "string" },
               "command": { "type": "string" },
-              "autonomous": { "type": "boolean" },
-              "fileTypes": { "type": "array", "items": { "type": "string" } }
+              "autonomous": { "type": "boolean", "description": "The agent runs on its own over several steps rather than in one pass." },
+              "fileTypes": {
+                "type": "array",
+                "items": { "type": "string", "enum": ["markdown", "pdf", "word", "data", "slides", "image"] },
+                "description": "File groups the agent works on (markdown: .md .markdown .txt; pdf; word: .docx .doc; data: .xlsx .xls .csv .tsv .json; slides: .pptx .ppt; image: .png .jpg .jpeg .gif .webp .bmp). When a file of another group is open the agent is hidden; when no file, or a file outside every group, is open it is shown but cannot be run. Omit to allow every file."
+              }
             }
           }
         }

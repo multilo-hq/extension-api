@@ -20,13 +20,16 @@ Generate a token at
 multilo login --token <token>
 ```
 
-Credentials are stored in `~/.multilo/cli.json`.
+Credentials are stored in `~/.multilo/cli.json`. `--registry <url>` points the
+CLI at another marketplace server (the default is `https://www.multilo.com`); it
+is saved with the token.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `multilo register --slug <slug> --name "<name>"` | Register a publisher (or do it at [multilo.com/marketplace/manage](https://www.multilo.com/marketplace/manage)) |
+| `multilo login --token <token> [--registry <url>]` | Save credentials |
+| `multilo register --slug <slug> --name "<name>" [--website <url>] [--support <email>]` | Register a publisher, optionally with its website and support email (or do it at [multilo.com/marketplace/manage](https://www.multilo.com/marketplace/manage)) |
 | `multilo whoami` | Show your account + the publishers you control |
 | `multilo validate [dir]` | Check `manifest.json` (no network, no deps) |
 | `multilo package [dir] [--out file.zip]` | Build a `.zip` locally |
@@ -42,8 +45,9 @@ Credentials are stored in `~/.multilo/cli.json`.
 - `manifestVersion: 1`
 - `extensionId` is `"<publisher-slug>.<name>"` — the publisher slug must be one
   you've registered (the CLI resolves which publisher to submit under from it).
-- `runtime: "web_worker"` — community extensions run in Multilo's sandbox.
-- `package.entryPoint` points at your built entry file inside the folder.
+- `runtime: "web_worker"` — every third-party extension runs in Multilo's sandbox.
+- `package.entryPoint` points at your built entry file inside the folder, so
+  build before you validate or publish (in a template: `npm run build`).
 
 ## Publish flow
 

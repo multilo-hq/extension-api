@@ -1,15 +1,15 @@
 {
-  "//": "Compiles against the extension-api.d.ts in this repository. In your own project, install @multilo/extension-api and use \"types\": [\"@multilo/extension-api\"] instead.",
   "compilerOptions": {
     "target": "ES2020",
-    "module": "ES2020",
+    "module": "CommonJS",
     "moduleResolution": "node",
-    "lib": ["ES2020"],
+    "lib": ["ES2020", "WebWorker"],
+    "types": ["@multilo/extension-api"],
     "strict": true,
-    "noImplicitAny": true,
+    "rootDir": "src",
     "outDir": "dist",
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/**/*.ts", "../../extension-api.d.ts"]
+  "include": ["src/**/*.ts"]
 }

@@ -256,7 +256,8 @@ function help() {
 Usage:
   multilo login --token <token> [--registry <url>]   Save credentials
   multilo logout                                      Forget credentials
-  multilo register --slug <slug> --name "<name>"      Register a publisher
+  multilo register --slug <slug> --name "<name>" [--website <url>] [--support <email>]
+                                                      Register a publisher
   multilo whoami                                      Show account + publishers
   multilo validate [dir]                              Check manifest.json
   multilo package  [dir] [--out file.zip]             Build a .zip locally
