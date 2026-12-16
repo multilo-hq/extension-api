@@ -202,9 +202,9 @@ or **first-party** (Multilo itself).
 | `network.<host>` | HTTPS to that host and its subdomains | Sensitive |
 | `secrets.use` | The encrypted per-extension secret store | Sensitive |
 | `editor.write` | Read the selection and edit the active document | Sensitive |
-| `events.subscribe` | App events: open, save, selection, AI response | Sensitive |
-| `workspace.readFiles` | Read files anywhere in the open project | Sensitive |
-| `workspace.writeFiles` | Write files under `.multilo/` and `Multilo/` in the project | Sensitive |
+| `events.subscribe` | App events: open (the file's path), save, selection (the selected text), AI response | Sensitive |
+| `workspace.readFiles` | Read files anywhere in the open project, and document text from the user's library sources | Sensitive |
+| `workspace.writeFiles` | Write and delete files under `.multilo/` and `Multilo/` in the project | Sensitive |
 | `workspace.context` | The open project's name, recent files and library sources | Sensitive |
 | `runtime.execute` | `multilo.runtime`: run Node scripts in the extension's own storage | First-party only |
 | `workspace.manageProjects` | List and switch the user's projects | First-party only |
