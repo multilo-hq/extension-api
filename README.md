@@ -214,8 +214,10 @@ or **first-party** (Multilo itself).
 - **Sensitive** — a **verified publisher** only, and only after the user has
   accepted the extension's permissions when installing it. `ai.invoke`,
   `network.<host>`, `secrets.use` and `editor.write` (for edits) also ask the
-  user once, the first time they are used (the answer is remembered per
-  capability). A community publisher is refused, whatever it declares.
+  user once, the first time they are used. Allow or Deny is remembered per
+  capability until the extension is uninstalled or the user clears extension
+  permissions in Settings; a prompt that is closed counts
+  as a no until the app restarts. A community publisher is refused, whatever it declares.
 - **First-party only** — never granted to a third-party extension, verified or
   not.
 
